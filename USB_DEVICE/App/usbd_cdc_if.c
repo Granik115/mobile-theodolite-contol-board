@@ -80,10 +80,12 @@ USBD_CDC_LineCodingTypeDef linecoding = {
 /*
  * The value USB_CDC_TRANSMIT_TIMEOUT is defined in terms of HAL_GetTick() units.
  * Typically it is 1ms value. The timeout determines when we would consider the
- * host "too slow" and threat the USB CDC port as disconnected.
+ * host "too slow" and treat the USB CDC port as disconnected. Three milliseconds
+ * is shorter than a normal Windows scheduling delay and caused individual monitor
+ * characters to be silently discarded while the endpoint was still healthy.
  */
 #ifndef USB_CDC_TRANSMIT_TIMEOUT
-  #define USB_CDC_TRANSMIT_TIMEOUT 3
+  #define USB_CDC_TRANSMIT_TIMEOUT 100
 #endif
 
 /* USER CODE END PRIVATE_DEFINES */
@@ -366,6 +368,10 @@ uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len)
       // After storing data, start transmitting process
       CDC_continue_transmit();
     }
+  }
+  if (rest > 0)
+  {
+    result = USBD_FAIL;
   }
   /* USER CODE END 7 */
   return result;

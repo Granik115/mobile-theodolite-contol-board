@@ -54,7 +54,10 @@ extern "C" {
 #define CDC_QUEUE_MAX_PACKET_SIZE USB_FS_MAX_PACKET_SIZE
 #endif
 #ifndef CDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER
-#define CDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER 2
+// Leave enough headroom for a complete SimpleFOC monitor row while Windows is
+// briefly late servicing the CDC endpoint. The previous 128-byte queue regularly
+// reached its three-millisecond timeout and produced partial numeric fields.
+#define CDC_TRANSMIT_QUEUE_BUFFER_PACKET_NUMBER 8
 #endif
 #ifndef CDC_RECEIVE_QUEUE_BUFFER_PACKET_NUMBER
 #define CDC_RECEIVE_QUEUE_BUFFER_PACKET_NUMBER 3

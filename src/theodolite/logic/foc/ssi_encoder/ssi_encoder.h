@@ -64,7 +64,7 @@ public:
   int needsSearch() override;
 
   int32_t getEncoderCode();
-  uint32_t m_encoderAngleRaw;
+  volatile uint32_t m_encoderAngleRaw;
   private:
   uint32_t grayDecode(uint32_t data);
   uint32_t m_pinDataBBAddr;
@@ -77,8 +77,8 @@ public:
   uint32_t m_encoderTmpData;
   uint32_t m_encoderData;
   bool m_isGray;
-  bool m_isAlarm;
-  bool m_update;
+  volatile bool m_isAlarm;
+  volatile bool m_update;
   volatile long pulse_counter; //!< current pulse counter
   volatile long pulse_timestamp; //!< last impulse timestamp in us
   volatile int A_active; //!< current active states of A channel

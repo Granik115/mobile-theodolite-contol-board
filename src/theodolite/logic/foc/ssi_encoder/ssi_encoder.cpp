@@ -20,6 +20,9 @@ SSIEncoder::SSIEncoder(uint32_t resolution, bool hasAlarmBit, uint32_t dataPinBB
   m_isAlarm = false;
   m_isGray = grayCode;
   m_encoderAngleRaw = 0;
+  m_encoderTmpData = 0;
+  m_encoderData = 0;
+  m_update = false;
   WRITE_BB(m_pinClkBBAddr, m_clkPinVal);
 }
 
@@ -53,17 +56,27 @@ bool SSIEncoder::isrHandler()
       if (m_currentBit > m_resolution + (uint8_t)m_hasAlarm - 1)
       {
         m_currentBit = 0;
-        m_encoderData = m_encoderTmpData;
+        uint32_t encoderData = m_encoderTmpData;
+        bool isAlarm = false;
         if (m_hasAlarm)
         {
           const uint32_t alarmBitMask = 0x1 << m_resolution;
-          m_isAlarm = !(m_encoderData & alarmBitMask);
-          m_encoderData = m_encoderData & (~alarmBitMask);
+          isAlarm = !(encoderData & alarmBitMask);
+          encoderData = encoderData & (~alarmBitMask);
         }
-        if(m_isGray)
-          m_encoderAngleRaw = grayDecode(m_encoderData);
-        else
-          m_encoderAngleRaw = m_encoderData;
+        m_isAlarm = isAlarm;
+
+        // An SSI alarm means that the position bits in this frame are not valid.
+        // Keep the last good code so other users of getEncoderCode() cannot observe
+        // a synthetic jump. Sensor::update() will reject this sample via -1 below.
+        if (!isAlarm)
+        {
+          m_encoderData = encoderData;
+          if(m_isGray)
+            m_encoderAngleRaw = grayDecode(m_encoderData);
+          else
+            m_encoderAngleRaw = m_encoderData;
+        }
         m_ssiBusState = SSIBusState_RELEASING;
       }
       break;
@@ -82,8 +95,12 @@ bool SSIEncoder::isrHandler()
 
 void SSIEncoder::update()
 {
-  m_update = true;
-  enableSSITimer();
+  // Do not restart a transfer which has not yet reached the release state.
+  if (!m_update)
+  {
+    m_update = true;
+    enableSSITimer();
+  }
   Sensor::update();
 }
 
@@ -103,7 +120,10 @@ int32_t SSIEncoder::getEncoderCode()
 float SSIEncoder::getSensorAngle()
 {
   if (m_isAlarm)
-    return 0;
+    // SimpleFOC treats negative sensor angles as invalid and keeps its previous
+    // angle/velocity state. Returning zero here used to create a real position
+    // step whenever the encoder asserted its alarm bit for one SSI frame.
+    return -1.0f;
   return (_2PI * m_encoderAngleRaw) / (1 << m_resolution);
 }
 
